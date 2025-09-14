@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Wulff Translator — Browser (ingen installation)</title>
+
+  <!-- PWA / Icons -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="icon" href="./icons/icon-wulff.png?v=4" sizes="32x32" type="image/png">
+  <link rel="icon" href="./icons/icon-wulff.svg?v=4" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png?v=4">
+  <link rel="alternate icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=4">
+
+  <style>
+    :root{ --bg:#0b1020; --glass:rgba(13,19,42,.58); --line:#243057; --text:#eef2ff;
+           --sub:#b6c2ff; --brand:#ffd34d; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{
+      margin:0; color:var(--text); font:16px/1.5 system-ui,Segoe UI,Roboto,Helvetica,Arial;
+      background:#000 url("https://images.unsplash.com/photo-1537996194471-e657df975ab4?q=80&w=1600&auto=format&fit=crop")
+        center/cover fixed no-repeat;
+    }
+    .veil{position:fixed; inset:0; backdrop-filter: blur(8px) brightness(.78);}
+    .topbar{position:sticky; top:0; z-index:3; display:flex; gap:8px; align-items:center;
+            padding:14px 18px; background:linear-gradient(180deg, rgba(3,6,20,.85), rgba(3,6,20,.4));
+            border-bottom:1px solid rgba(255,255,255,.06);}
+    .topbar__logo{width:28px; height:28px; object-fit:contain}
+    .topbar h1{margin:0; font-size:18px; letter-spacing:.3px}
+    main{position:relative; z-index:2; max-width:980px; margin:18px auto 28px; padding:0 16px}
+    .grid{display:grid; gap:14px} .cols-3{grid-template-columns:repeat(3,1fr)}
+    @media (max-width:960px){ .cols-3{grid-template-columns:1fr} }
+    .card{background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:14px; box-shadow:0 10px 40px rgba(0,0,0,.35)}
+    label{display:block; font-size:12px; color:var(--sub); margin:2px 0 6px}
+    input,select,button,textarea{width:100%; background:#0e1530; color:var(--text); border:1px solid #273060; border-radius:12px; padding:10px 12px}
+    textarea{min-height:88px; resize:vertical}
+    .row{display:flex; gap:10px; align-items:center} .row>*{flex:1}
+    .pill{display:inline-flex; gap:8px; align-items:center; padding:8px 12px; border-radius:999px;
+          background:#0d1738; border:1px solid #243267; font-size:12px; color:var(--sub)}
+    .micWrap{display:grid; place-items:center; padding:18px}
+    .mic{width:108px; height:108px; border-radius:999px;
+         background:radial-gradient(circle at 30% 30%, #ffe699 0%, #ffc54d 40%, #e4a700 70%, #b88400 100%);
+         color:#1b1200; font-weight:800; border:none; cursor:pointer; box-shadow:0 20px 50px rgba(0,0,0,.45);}
+    .mic:active{transform:scale(.98)}
+    .bubbleBox{display:flex; flex-direction:column; gap:10px; max-height:320px; overflow:auto}
+    .bubble{max-width:86%; padding:10px 12px; border-radius:14px; border:1px solid #2a3670; background:#0c1536; font-size:14px}
+    .left{align-self:flex-start; border-top-left-radius:6px}
+    .right{align-self:flex-end; border-top-right-radius:6px; background:#0f1c48}
+    .tag{font-size:11px; color:#9fb0ff}
+  </style>
+</head>
+<body>
+  <div class="veil"></div>
+
+  <!-- Topbar + logo -->
+  <header class="topbar">
+    <img class="topbar__logo" src="./icons/icon-wulff.png?v=4" alt="Wulff" width="28" height="28">
+    <h1>Wulff Translator — Live tolk (tale ↔ tale)</h1>
+  </header>
+
+  <main class="grid cols-3">
+    <!-- Forbindelse -->
+    <section class="card">
+      <h3 style="margin:0 0 8px">🔗 Forbindelse</h3>
+      <label>BASE_URL (backend)</label>
+      <input id="baseUrl" placeholder="http://localhost:5000">
+      <div class="row" style="margin-top:6px">
+        <div><label>Bruger</label><input id="user" value="apiuser"></div>
+        <div><label>Kode</label><input id="pass" type="password" value="apipass"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnLogin">Hent token</button>
+        <button id="btnLogout">Nulstil</button>
+      </div>
+      <div id="authStatus" class="pill" style="margin-top:8px">Ikke logget ind</div>
+      <label style="margin-top:8px">JWT (læses/skrives automatisk)</label>
+      <textarea id="jwt" placeholder="Bearer token vises her"></textarea>
+      <div class="pill" style="margin-top:6px">Brug HTTPS. CORS skal være slået til på backenden.</div>
+    </section>
+
+    <!-- Sprog & tilstand -->
+    <section class="card">
+      <h3 style="margin:0 0 8px">🎛️ Sprog & tilstand</h3>
+      <div class="row">
+        <div>
+          <label>Du taler</label>
+          <select id="langA"></select>
+        </div>
+        <div>
+          <label>De hører</label>
+          <select id="langB"></select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label style="display:flex; gap:8px; align-items:center;">
+          <input id="autoMode" type="checkbox"> Auto samtale (hands-free)
+        </label>
+        <label style="display:flex; gap:8px; align-items:center;">
+          <input id="ttsOut" type="checkbox" checked> Læs oversættelser op
+        </label>
+      </div>
+      <div class="pill" id="srSupport" style="margin-top:10px">🎤 Taler-genkendelse: tjekker…</div>
+      <div class="micWrap"><button id="btnMic" class="mic">START</button></div>
+    </section>
+
+    <!-- Samtale -->
+    <section class="card">
+      <h3 style="margin:0 0 8px">🗣️ Samtale</h3>
+      <div class="bubbleBox" id="chat"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="manual" placeholder="Skriv en sætning…">
+        <button id="btnSend">Oversæt</button>
+      </div>
+    </section>
+
+    <!-- Venstre panel -->
+    <section class="card">
+      <h3 style="margin:0 0 6px">👤 Dig (da-DK)</h3>
+      <label>Genkendt tale</label>
+      <textarea id="heardA" readonly></textarea>
+    </section>
+
+    <!-- Højre panel -->
+    <section class="card">
+      <h3 style="margin:0 0 6px">👥 Modpart (th-TH)</h3>
+      <label>Oversat tekst</label>
+      <textarea id="outB" readonly></textarea>
+    </section>
+
+    <!-- System -->
+    <section class="card">
+      <h3 style="margin:0 0 6px">⚙️ System</h3>
+      <label>Output-stemme</label>
+      <select id="voices"></select>
+      <label style="margin-top:6px">Talehastighed</label>
+      <input id="rate" type="range" min="0.6" max="1.4" step="0.05" value="1">
+      <div class="pill" style="margin-top:6px">Chrome anbefales for webkitSpeechRecognition</div>
+    </section>
+  </main>
+
+  <script>
+    // ---------- Helpers ----------
+    const $ = (s)=>document.querySelector(s);
+    const chat = $('#chat');
+    const addBubble = (text, side='left', tag='')=>{
+      const b = document.createElement('div'); b.className = 'bubble '+side;
+      b.innerHTML = (tag?`<div class="tag">${tag}</div>`:'') + String(text).replace(/\n/g,'<br>');
+      chat.appendChild(b); chat.scrollTop = chat.scrollHeight;
+    };
+
+    // ---------- Language options (default: da -> th) ----------
+    const langs = [
+      {code:'da-DK', name:'Dansk'}, {code:'th-TH', name:'ไทย'},
+      {code:'en-US', name:'English (US)'}, {code:'en-GB', name:'English (UK)'},
+      {code:'de-DE', name:'Deutsch'}, {code:'fr-FR', name:'Français'},
+      {code:'es-ES', name:'Español'}, {code:'sv-SE', name:'Svenska'}
+    ];
+    const langA = $('#langA'), langB = $('#langB');
+    langs.forEach(l=>{
+      const a=document.createElement('option'); a.value=l.code; a.textContent=l.name; langA.appendChild(a);
+      const b=document.createElement('option'); b.value=l.code; b.textContent=l.name; langB.appendChild(b);
+    });
+    langA.value='da-DK'; langB.value='th-TH';
+
+    // ---------- Auth ----------
+    const baseEl=$('#baseUrl'), userEl=$('#user'), passEl=$('#pass'), jwtEl=$('#jwt'), authStatus=$('#authStatus');
+    const setAuth=(ok,msg)=>authStatus.innerHTML = ok?`<span style="color:#22c55e">Auth OK</span> ${msg||''}`:`<span style="color:#f59e0b">Ikke logget ind</span> ${msg||''}`;
+
+    $('#btnLogin').onclick = async ()=>{
+      try{
+        const r = await fetch(baseEl.value.replace(/\/$/,'')+'/auth/token', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({user:userEl.value, pass:passEl.value})
+        });
+        if(!r.ok) throw new Error(r.status);
+        const d=await r.json();
+        jwtEl.value = d.token || d.access_token || '';
+        setAuth(!!jwtEl.value,'— token hentet');
+      }catch(e){ setAuth(false,'— auth fejlede'); }
+    };
+    $('#btnLogout').onclick = ()=>{ jwtEl.value=''; setAuth(false,'— token nulstillet'); };
+
+    // ---------- Speech + TTS ----------
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const srBadge = $('#srSupport');
+    if(SR){ srBadge.innerHTML = "🎤 Taler-genkendelse: <span style='color:#22c55e'>Understøttet</span>"; }
+    else { srBadge.innerHTML = "🎤 Taler-genkendelse: <span style='color:#ef4444'>Ikke understøttet (brug Chrome)</span>"; }
+
+    let voices=[]; const voicesSel=$('#voices'), rateEl=$('#rate');
+    function loadVoices(){
+      voices = speechSynthesis.getVoices();
+      voicesSel.innerHTML = '';
+      voices.forEach(v=>{
+        const o=document.createElement('option');
+        o.value=v.voiceURI; o.textContent = `${v.name} (${v.lang})`+(v.default?' — default':'');
+        voicesSel.appendChild(o);
+      });
+    }
+    speechSynthesis.onvoiceschanged = loadVoices; setTimeout(loadVoices, 300);
+
+    function speak(text, langPref){
+      if(!$('#ttsOut').checked) return;
+      const u = new SpeechSynthesisUtterance(text);
+      const v = voices.find(v=>v.lang.toLowerCase().startsWith((langPref||'').split('-')[0].toLowerCase()));
+      if(v) u.voice = v;
+      u.rate = Number(rateEl.value||1);
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }
+
+    // ---------- Translate ----------
+    async function doTranslate(text, sourceCode, targetCode){
+      const base=baseEl.value.replace(/\/$/,''); const token=jwtEl.value.trim();
+      if(!base||!token){ addBubble('⚠️ Mangler BASE_URL/JWT','left'); return {ok:false}; }
+      try{
+        const r = await fetch(base+'/translate', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+          body:JSON.stringify({ text, source:sourceCode.split('-')[0], target:targetCode.split('-')[0] })
+        });
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const d = await r.json();
+        return {ok:true, out: d.translatedText || d.text || JSON.stringify(d)};
+      }catch(e){ addBubble('❌ Fejl: '+e.message,'left'); return {ok:false}; }
+    }
+
+    // ---------- Conversation ----------
+    const btnMic=$('#btnMic'), autoBox=$('#autoMode'), heardA=$('#heardA'), outB=$('#outB');
+    const manual=$('#manual');
+    $('#btnSend').onclick=async()=>{
+      const t=manual.value.trim(); if(!t) return;
+      addBubble(t,'left','DU');
+      const res=await doTranslate(t, langA.value, langB.value);
+      if(res.ok){ outB.value=res.out; addBubble(res.out,'right',langB.value); speak(res.out, langB.value); }
+      manual.value='';
+    };
+
+    let rec=null, recOn=false, turn='A';
+    function startRec(langCode){
+      if(!SR) return;
+      if(rec) try{rec.abort()}catch(_){}
+      rec = new SR(); rec.lang = langCode; rec.continuous = true; rec.interimResults = true;
+      let lastFinal='';
+      rec.onresult = async (e)=>{
+        let finalText=''; for(const r of e.results){ if(r.isFinal) finalText += r[0].transcript+' '; }
+        if(finalText && finalText.trim()!==lastFinal.trim()){
+          lastFinal = finalText.trim();
+          if(turn==='A'){
+            heardA.value = finalText.trim();
+            addBubble(finalText.trim(),'left','DU');
+            const res=await doTranslate(finalText.trim(), langA.value, langB.value);
+            if(res.ok){ outB.value=res.out; addBubble(res.out,'right',langB.value); speak(res.out, langB.value); }
+            if(autoBox.checked){ turn='B'; startRec(langB.value); }
+          }else{
+            addBubble(finalText.trim(),'right','MODPART');
+            const res=await doTranslate(finalText.trim(), langB.value, langA.value);
+            if(res.ok){ addBubble(res.out,'left',langA.value); speak(res.out, langA.value); }
+            if(autoBox.checked){ turn='A'; startRec(langA.value); }
+          }
+        }
+      };
+      rec.onend = ()=>{ /* noop */ };
+      rec.start(); recOn=true;
+    }
+    function stopRec(){ recOn=false; if(rec) try{rec.stop()}catch(_){ } }
+
+    btnMic.onclick = ()=>{
+      if(!recOn){
+        speechSynthesis.cancel();
+        turn='A';
+        startRec(langA.value);
+        btnMic.textContent='STOP';
+      }else{
+        stopRec();
+        btnMic.textContent='START';
+      }
+    };
+
+    // ---------- Service Worker (PWA) ----------
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', ()=> {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>
